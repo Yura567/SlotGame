@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200" viewBox="0 0 600 200">
+  <defs>
+    <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffd54f"/>
+      <stop offset="50%" stop-color="#ff6f00"/>
+      <stop offset="100%" stop-color="#ffd54f"/>
+    </linearGradient>
+  </defs>
+  <text x="300" y="90" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="64" font-weight="900"
+    fill="url(#logoGrad)" stroke="#4a148c" stroke-width="3">LUCKY SLOTS</text>
+  <text x="300" y="140" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" fill="#90caf9">Press to continue...</text>
+</svg>
