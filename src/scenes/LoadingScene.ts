@@ -1,23 +1,7 @@
 import { Application, Assets, Container, Graphics, Text } from 'pixi.js';
+import { ASSET_MANIFEST, AUDIO_PATHS } from '../assets/asset-manifest';
 import { AudioManager } from '../audio/AudioManager';
-import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from '../game/types';
-
-const ASSET_MANIFEST = [
-  { alias: 'frame', src: 'assets/images/frame.svg' },
-  { alias: 'frame-trim', src: 'assets/images/frame-trim.svg' },
-  { alias: 'logo', src: 'assets/images/logo.svg' },
-  { alias: 'symbol-seven', src: 'assets/images/symbol-seven.svg' },
-  { alias: 'symbol-cherry', src: 'assets/images/symbol-cherry.svg' },
-  { alias: 'symbol-bell', src: 'assets/images/symbol-bell.svg' },
-  { alias: 'sound-on', src: 'assets/images/sound-on.svg' },
-  { alias: 'sound-off', src: 'assets/images/sound-off.svg' },
-  { alias: 'spin-button', src: 'assets/images/spin-button.svg' },
-  { alias: 'spin-button-disabled', src: 'assets/images/spin-button-disabled.svg' },
-  { alias: 'bg-music', src: 'assets/audio/bg-music.wav' },
-  { alias: 'win-sound', src: 'assets/audio/win.wav' },
-  { alias: 'lose-sound', src: 'assets/audio/lose.wav' },
-  { alias: 'spin-sound', src: 'assets/audio/spin.wav' },
-];
+import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from '../game/game-config';
 
 export class LoadingScene extends Container {
   private readonly app: Application;
@@ -104,13 +88,13 @@ export class LoadingScene extends Container {
 
   private async loadAssets(): Promise<void> {
     const audio = AudioManager.getInstance();
-    audio.registerSound('bg-music', 'assets/audio/bg-music.wav', true);
-    audio.registerSound('win', 'assets/audio/win.wav');
-    audio.registerSound('lose', 'assets/audio/lose.wav');
-    audio.registerSound('spin', 'assets/audio/spin.wav');
+    audio.registerSound('bg-music', AUDIO_PATHS.bgMusic, true);
+    audio.registerSound('win', AUDIO_PATHS.win);
+    audio.registerSound('lose', AUDIO_PATHS.lose);
+    audio.registerSound('spin', AUDIO_PATHS.spin);
 
     try {
-      await Assets.load(ASSET_MANIFEST, (progress) => {
+      await Assets.load([...ASSET_MANIFEST], (progress) => {
         this.updateProgress(progress);
       });
 

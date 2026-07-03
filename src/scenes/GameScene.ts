@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js
 import gsap from 'gsap';
 import { AudioManager } from '../audio/AudioManager';
 import { SlotMachine } from '../game/SlotMachine';
-import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from '../game/types';
+import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from '../game/game-config';
 
 export class GameScene extends Container {
   private readonly app: Application;

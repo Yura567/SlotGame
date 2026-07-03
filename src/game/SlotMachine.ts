@@ -11,8 +11,7 @@ import {
   REEL_WINDOW_HEIGHT,
   REEL_PITCH_X,
   SPIN_BUTTON_Y,
-  SYMBOLS,
-} from './types';
+} from './game-config';
 
 export class SlotMachine extends Container {
   private reels: Reel[] = [];
@@ -40,7 +39,7 @@ export class SlotMachine extends Container {
     reelsContainer.y = -REEL_WINDOW_HEIGHT / 2;
 
     for (let i = 0; i < REEL_COUNT; i++) {
-      const reel = new Reel(SYMBOLS);
+      const reel = new Reel();
       reel.x = i * REEL_PITCH_X;
       this.reels.push(reel);
       reelsContainer.addChild(reel);

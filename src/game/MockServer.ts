@@ -1,4 +1,5 @@
-import { SYMBOLS, SpinRequest, SpinResponse, SymbolId } from './types';
+import { SYMBOLS } from './game-config';
+import type { SpinRequest, SpinResponse, SymbolId } from './types';
 
 const SPIN_DELAY_MS = 600;
 

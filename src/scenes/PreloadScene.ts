@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle, Text } from 'pixi.js';
 import gsap from 'gsap';
-import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from '../game/types';
+import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from '../game/game-config';
 
 export class PreloadScene extends Container {
   private readonly onComplete: () => void;

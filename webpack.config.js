@@ -22,9 +22,10 @@ module.exports = (env, argv) => ({
     ],
   },
   devServer: {
-    static: {
-      directory: path.join(__dirname, 'dist'),
-    },
+    static: [
+      { directory: path.join(__dirname, 'dist') },
+      { directory: path.join(__dirname, 'public') },
+    ],
     port: 8080,
     hot: true,
     open: false,
@@ -36,7 +37,10 @@ module.exports = (env, argv) => ({
       title: 'Pixi Slot Game',
     }),
     new CopyWebpackPlugin({
-      patterns: [{ from: 'assets', to: 'assets' }],
+      patterns: [
+        { from: 'public/assets', to: 'assets' },
+        { from: 'public/icons', to: 'icons' },
+      ],
     }),
   ],
   devtool: argv.mode === 'development' ? 'source-map' : false,

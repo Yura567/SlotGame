@@ -1,6 +1,15 @@
 import { Container, FillGradient, Graphics, Sprite, Texture } from 'pixi.js';
 import gsap from 'gsap';
-import { REEL_WIDTH, REEL_WINDOW_HEIGHT, SYMBOLS, SYMBOL_SLOT, SymbolId } from './types';
+import {
+  MIN_SPIN_ROWS,
+  REEL_BUFFER_ROWS,
+  REEL_SPIN_EASE,
+  REEL_WIDTH,
+  REEL_WINDOW_HEIGHT,
+  SYMBOL_SLOT,
+  SYMBOLS,
+} from './game-config';
+import type { SymbolId } from './types';
 
 const SYMBOL_TEXTURE_MAP: Record<SymbolId, string> = {
   seven: 'symbol-seven',
@@ -10,17 +19,18 @@ const SYMBOL_TEXTURE_MAP: Record<SymbolId, string> = {
 
 const SYMBOL_PADDING = 0.88;
 
-type SymbolSprite = Sprite & { baseScale?: number };
+type SymbolSprite = Sprite & { baseScale?: number; row?: number };
 
 export class Reel extends Container {
   private readonly symbolsContainer: Container;
   private readonly maskGraphics: Graphics;
-  private symbolIds: SymbolId[];
+  private readonly activeSprites = new Map<number, SymbolSprite>();
+  private readonly pool: SymbolSprite[] = [];
+  private snapRow = 0;
   private spinning = false;
 
-  constructor(symbolIds: SymbolId[]) {
+  constructor() {
     super();
-    this.symbolIds = [...symbolIds, ...symbolIds, ...symbolIds];
 
     this.maskGraphics = new Graphics();
     this.maskGraphics.rect(0, 0, REEL_WIDTH, REEL_WINDOW_HEIGHT);
@@ -41,35 +51,90 @@ export class Reel extends Container {
     this.symbolsContainer.mask = this.maskGraphics;
     this.addChild(this.symbolsContainer);
 
-    this.buildSymbols();
     this.snapToSymbol(SYMBOLS.indexOf('seven'));
   }
 
-  private buildSymbols(): void {
-    this.symbolsContainer.removeChildren();
-    this.symbolIds.forEach((id, index) => {
-      const texture = Texture.from(SYMBOL_TEXTURE_MAP[id]);
-      const sprite = new Sprite(texture) as SymbolSprite;
+  private yForRow(row: number): number {
+    return REEL_WINDOW_HEIGHT / 2 - (row * SYMBOL_SLOT + SYMBOL_SLOT / 2);
+  }
+
+  private symbolAtRow(row: number): SymbolId {
+    const len = SYMBOLS.length;
+    const index = ((row % len) + len) % len;
+    return SYMBOLS[index];
+  }
+
+  private visibleRowBounds(): { min: number; max: number } {
+    const scrollY = this.symbolsContainer.y;
+    const pad = REEL_BUFFER_ROWS * SYMBOL_SLOT;
+    const min = Math.floor((-scrollY - pad) / SYMBOL_SLOT);
+    const max = Math.ceil((-scrollY + REEL_WINDOW_HEIGHT + pad) / SYMBOL_SLOT);
+    return { min, max };
+  }
+
+  private fitScale(texture: Texture): number {
+    const fitSize = Math.min(REEL_WIDTH, SYMBOL_SLOT) * SYMBOL_PADDING;
+    return fitSize / Math.max(texture.width, texture.height);
+  }
+
+  private acquireSprite(row: number, symbolId: SymbolId): SymbolSprite {
+    let sprite = this.pool.pop();
+
+    if (!sprite) {
+      sprite = new Sprite() as SymbolSprite;
       sprite.anchor.set(0.5);
+    }
 
-      const fitSize = Math.min(REEL_WIDTH, SYMBOL_SLOT) * SYMBOL_PADDING;
-      const scale = fitSize / Math.max(texture.width, texture.height);
-      sprite.baseScale = scale;
-      sprite.scale.set(scale);
+    const texture = Texture.from(SYMBOL_TEXTURE_MAP[symbolId]);
+    sprite.texture = texture;
+    sprite.baseScale = this.fitScale(texture);
+    sprite.scale.set(sprite.baseScale);
+    sprite.x = REEL_WIDTH / 2;
+    sprite.y = row * SYMBOL_SLOT + SYMBOL_SLOT / 2;
+    sprite.row = row;
+    sprite.visible = true;
 
-      sprite.x = REEL_WIDTH / 2;
-      sprite.y = index * SYMBOL_SLOT + SYMBOL_SLOT / 2;
+    return sprite;
+  }
+
+  private releaseSprite(row: number): void {
+    const sprite = this.activeSprites.get(row);
+    if (!sprite) return;
+
+    this.symbolsContainer.removeChild(sprite);
+    this.activeSprites.delete(row);
+    sprite.visible = false;
+    this.pool.push(sprite);
+  }
+
+  private updateVisibleSymbols(): void {
+    const { min, max } = this.visibleRowBounds();
+    const needed = new Set<number>();
+
+    for (let row = min; row <= max; row++) {
+      needed.add(row);
+    }
+
+    for (const row of [...this.activeSprites.keys()]) {
+      if (!needed.has(row)) {
+        this.releaseSprite(row);
+      }
+    }
+
+    for (const row of needed) {
+      if (this.activeSprites.has(row)) continue;
+
+      const sprite = this.acquireSprite(row, this.symbolAtRow(row));
       this.symbolsContainer.addChild(sprite);
-    });
-    this.applyCylinderPerspective();
+      this.activeSprites.set(row, sprite);
+    }
   }
 
   private applyCylinderPerspective(): void {
     const winCenter = REEL_WINDOW_HEIGHT / 2;
     const halfWindow = REEL_WINDOW_HEIGHT / 2;
 
-    this.symbolsContainer.children.forEach((child) => {
-      const sprite = child as SymbolSprite;
+    for (const sprite of this.activeSprites.values()) {
       const base = sprite.baseScale ?? 1;
       const symY = sprite.y + this.symbolsContainer.y;
       const norm = (symY - winCenter) / halfWindow;
@@ -77,16 +142,13 @@ export class Reel extends Container {
       const pinch = 1 - t * 0.38;
       sprite.scale.set(base, base * pinch);
       sprite.alpha = 1 - t * 0.2;
-    });
-  }
-
-  private rowCenterY(row: number): number {
-    return row * SYMBOL_SLOT + SYMBOL_SLOT / 2;
+    }
   }
 
   private snapToSymbol(symbolIndex: number): void {
-    const row = SYMBOLS.length + symbolIndex;
-    this.symbolsContainer.y = REEL_WINDOW_HEIGHT / 2 - this.rowCenterY(row);
+    this.snapRow = SYMBOLS.length * 2 + symbolIndex;
+    this.symbolsContainer.y = this.yForRow(this.snapRow);
+    this.updateVisibleSymbols();
     this.applyCylinderPerspective();
   }
 
@@ -95,16 +157,29 @@ export class Reel extends Container {
     this.spinning = true;
 
     const symbolIndex = SYMBOLS.indexOf(targetSymbol);
-    const targetRow = this.symbolIds.length + symbolIndex;
-    const endY = REEL_WINDOW_HEIGHT / 2 - this.rowCenterY(targetRow);
+    const len = SYMBOLS.length;
+    const currentMod = ((this.snapRow % len) + len) % len;
+    const modDiff = (symbolIndex - currentMod + len) % len;
+    const rowsToAdvance = MIN_SPIN_ROWS + modDiff;
+    const targetRow = this.snapRow + rowsToAdvance;
+
+    const endY = this.yForRow(targetRow);
+    const startY = endY - rowsToAdvance * SYMBOL_SLOT;
+
+    this.symbolsContainer.y = startY;
+    this.updateVisibleSymbols();
+    this.applyCylinderPerspective();
 
     await new Promise<void>((resolve) => {
       gsap.to(this.symbolsContainer, {
         y: endY,
         duration,
         delay,
-        ease: 'power2.out',
-        onUpdate: () => this.applyCylinderPerspective(),
+        ease: REEL_SPIN_EASE,
+        onUpdate: () => {
+          this.updateVisibleSymbols();
+          this.applyCylinderPerspective();
+        },
         onComplete: () => {
           this.snapToSymbol(symbolIndex);
           this.spinning = false;

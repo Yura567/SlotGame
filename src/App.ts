@@ -1,5 +1,5 @@
 import { Application, Container } from 'pixi.js';
-import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from './game/types';
+import { BACKGROUND_COLOR, GAME_HEIGHT, GAME_WIDTH } from './game/game-config';
 import { GameScene } from './scenes/GameScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { PreloadScene } from './scenes/PreloadScene';
