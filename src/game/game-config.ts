@@ -22,6 +22,8 @@ export const SPIN_BUTTON_Y = 228;
 export const JACKPOT_Y = -228;
 
 /** Reel spin tuning */
-export const MIN_SPIN_ROWS = 18;
-export const REEL_SPIN_EASE = 'power4.out';
+export const MIN_STOP_ROWS = 8;
+export const REEL_SPIN_EASE = 'power3.out';
 export const REEL_BUFFER_ROWS = 2;
+export const SPIN_LOOP_DURATION = 0.07;
+export const REEL_STAGGER_DELAY = 0.12;

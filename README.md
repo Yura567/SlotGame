@@ -2,7 +2,7 @@
 
 A simple HTML5 slot machine game built with **Pixi.js v8**, **TypeScript**, **Webpack**, **GSAP**, and **Spine** animations.
 
-![Slot Game](assets/images/background.png)
+![Slot Game](public/icons/background.svg)
 
 ## Features
 

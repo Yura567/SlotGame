@@ -1,11 +1,12 @@
 import { Container, FillGradient, Graphics, Sprite, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import {
-  MIN_SPIN_ROWS,
+  MIN_STOP_ROWS,
   REEL_BUFFER_ROWS,
   REEL_SPIN_EASE,
   REEL_WIDTH,
   REEL_WINDOW_HEIGHT,
+  SPIN_LOOP_DURATION,
   SYMBOL_SLOT,
   SYMBOLS,
 } from './game-config';
@@ -52,10 +53,6 @@ export class Reel extends Container {
     this.addChild(this.symbolsContainer);
 
     this.snapToSymbol(SYMBOLS.indexOf('seven'));
-  }
-
-  private yForRow(row: number): number {
-    return REEL_WINDOW_HEIGHT / 2 - (row * SYMBOL_SLOT + SYMBOL_SLOT / 2);
   }
 
   private symbolAtRow(row: number): SymbolId {
@@ -109,19 +106,14 @@ export class Reel extends Container {
 
   private updateVisibleSymbols(): void {
     const { min, max } = this.visibleRowBounds();
-    const needed = new Set<number>();
-
-    for (let row = min; row <= max; row++) {
-      needed.add(row);
-    }
 
     for (const row of [...this.activeSprites.keys()]) {
-      if (!needed.has(row)) {
+      if (row < min || row > max) {
         this.releaseSprite(row);
       }
     }
 
-    for (const row of needed) {
+    for (let row = min; row <= max; row++) {
       if (this.activeSprites.has(row)) continue;
 
       const sprite = this.acquireSprite(row, this.symbolAtRow(row));
@@ -152,40 +144,109 @@ export class Reel extends Container {
     this.applyCylinderPerspective();
   }
 
-  async spinTo(targetSymbol: SymbolId, duration: number, delay: number): Promise<void> {
-    if (this.spinning) return;
+  private yForRow(row: number): number {
+    return REEL_WINDOW_HEIGHT / 2 - (row * SYMBOL_SLOT + SYMBOL_SLOT / 2);
+  }
+
+  private syncSnapRowFromScroll(): void {
+    this.snapRow = Math.round(
+      (REEL_WINDOW_HEIGHT / 2 - this.symbolsContainer.y - SYMBOL_SLOT / 2) / SYMBOL_SLOT,
+    );
+  }
+
+  private computeStopRows(symbolIndex: number): number {
+    const len = SYMBOLS.length;
+    let rows = MIN_STOP_ROWS;
+    while (((this.snapRow - rows) % len + len) % len !== symbolIndex) {
+      rows++;
+    }
+    return rows;
+  }
+
+  private prewarmRowsForScroll(startY: number, endY: number): void {
+    const pad = REEL_BUFFER_ROWS * SYMBOL_SLOT;
+    const topY = Math.max(startY, endY);
+    const bottomY = Math.min(startY, endY);
+    const minRow = Math.floor((-topY - pad) / SYMBOL_SLOT);
+    const maxRow = Math.ceil((-bottomY + REEL_WINDOW_HEIGHT + pad) / SYMBOL_SLOT);
+
+    for (let row = minRow; row <= maxRow; row++) {
+      if (this.activeSprites.has(row)) continue;
+      const sprite = this.acquireSprite(row, this.symbolAtRow(row));
+      this.symbolsContainer.addChild(sprite);
+      this.activeSprites.set(row, sprite);
+    }
+  }
+
+  /** Start continuous downward scroll immediately (no jump). */
+  beginSpin(staggerDelay: number): void {
+    gsap.killTweensOf(this.symbolsContainer);
     this.spinning = true;
 
-    const symbolIndex = SYMBOLS.indexOf(targetSymbol);
-    const len = SYMBOLS.length;
-    const currentMod = ((this.snapRow % len) + len) % len;
-    const modDiff = (symbolIndex - currentMod + len) % len;
-    const rowsToAdvance = MIN_SPIN_ROWS + modDiff;
-    const targetRow = this.snapRow + rowsToAdvance;
+    const step = (): void => {
+      if (!this.spinning) return;
 
-    const endY = this.yForRow(targetRow);
-    const startY = endY - rowsToAdvance * SYMBOL_SLOT;
-
-    this.symbolsContainer.y = startY;
-    this.updateVisibleSymbols();
-    this.applyCylinderPerspective();
-
-    await new Promise<void>((resolve) => {
       gsap.to(this.symbolsContainer, {
-        y: endY,
-        duration,
-        delay,
-        ease: REEL_SPIN_EASE,
+        y: `+=${SYMBOL_SLOT}`,
+        duration: SPIN_LOOP_DURATION,
+        ease: 'none',
+        overwrite: 'auto',
         onUpdate: () => {
           this.updateVisibleSymbols();
           this.applyCylinderPerspective();
         },
-        onComplete: () => {
-          this.snapToSymbol(symbolIndex);
-          this.spinning = false;
-          resolve();
-        },
+        onComplete: step,
       });
+    };
+
+    if (staggerDelay > 0) {
+      gsap.delayedCall(staggerDelay, step);
+    } else {
+      step();
+    }
+  }
+
+  /** Decelerate smoothly and land on the target symbol. */
+  async finishAt(targetSymbol: SymbolId, stopDuration: number): Promise<void> {
+    gsap.killTweensOf(this.symbolsContainer);
+
+    this.syncSnapRowFromScroll();
+
+    const symbolIndex = SYMBOLS.indexOf(targetSymbol);
+    const rowsToAdvance = this.computeStopRows(symbolIndex);
+    const targetRow = this.snapRow - rowsToAdvance;
+    const startY = this.yForRow(this.snapRow);
+    const endY = this.yForRow(targetRow);
+
+    // Snap to exact row boundary before easing to stop.
+    this.symbolsContainer.y = startY;
+
+    this.prewarmRowsForScroll(startY, endY);
+    this.applyCylinderPerspective();
+
+    await new Promise<void>((resolve) => {
+      gsap.fromTo(
+        this.symbolsContainer,
+        { y: startY },
+        {
+          y: endY,
+          duration: stopDuration,
+          ease: REEL_SPIN_EASE,
+          overwrite: 'auto',
+          onUpdate: () => {
+            this.updateVisibleSymbols();
+            this.applyCylinderPerspective();
+          },
+          onComplete: () => {
+            this.snapRow = targetRow;
+            this.symbolsContainer.y = endY;
+            this.updateVisibleSymbols();
+            this.applyCylinderPerspective();
+            this.spinning = false;
+            resolve();
+          },
+        },
+      );
     });
   }
 

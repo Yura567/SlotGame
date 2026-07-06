@@ -7,9 +7,9 @@ import {
   FRAME_REEL_OFFSET_X,
   JACKPOT_Y,
   REEL_COUNT,
-  REEL_WIDTH,
-  REEL_WINDOW_HEIGHT,
   REEL_PITCH_X,
+  REEL_STAGGER_DELAY,
+  REEL_WINDOW_HEIGHT,
   SPIN_BUTTON_Y,
 } from './game-config';
 
@@ -121,12 +121,15 @@ export class SlotMachine extends Container {
     const audio = AudioManager.getInstance();
     audio.play('spin');
 
+    this.reels.forEach((reel, index) => reel.beginSpin(index * REEL_STAGGER_DELAY));
+
     const response = await mockSpinRequest({ bet: 1 });
 
-    const spinPromises = this.reels.map((reel, index) =>
-      reel.spinTo(response.reels[index], 1.8 + index * 0.3, index * 0.15),
+    await Promise.all(
+      this.reels.map((reel, index) =>
+        reel.finishAt(response.reels[index], 2.2 + index * 0.45),
+      ),
     );
-    await Promise.all(spinPromises);
 
     if (response.isWin) {
       this.showWin();
